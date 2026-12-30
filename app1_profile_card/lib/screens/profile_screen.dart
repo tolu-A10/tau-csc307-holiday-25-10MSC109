@@ -1,6 +1,7 @@
 
 import 'package:flutter/material.dart';
 import '../widgets/info_card.dart';
+import '../widgets/section_heading.dart';
 
 class ProfileScreen extends StatelessWidget {
   final bool isDarkMode;
@@ -219,13 +220,7 @@ class ProfileScreen extends StatelessWidget {
 
               // ABOUT ME
 
-              const Text(
-                'About Me',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+              const SectionHeading(title: 'About Me'),
 
               const SizedBox(height: 12),
 
@@ -240,13 +235,7 @@ class ProfileScreen extends StatelessWidget {
 
               // ACADEMIC INFORMATION
 
-              const Text(
-                'Academic Information',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+              const SectionHeading(title: 'Academic Information'),
 
               const SizedBox(height: 12),
 
@@ -278,13 +267,7 @@ class ProfileScreen extends StatelessWidget {
 
               // CONTACT INFORMATION
 
-              const Text(
-                'Contact Information',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+              const SectionHeading(title: 'Contact Information'),
 
               const SizedBox(height: 12),
 
@@ -304,13 +287,7 @@ class ProfileScreen extends StatelessWidget {
 
               // DEVELOPER PROFILE
 
-              const Text(
-                'Developer Profile',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+              const SectionHeading(title: 'Developer Profile'),
 
               const SizedBox(height: 12),
 
@@ -367,4 +344,3 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 }
-
