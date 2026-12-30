@@ -9,10 +9,10 @@ build/
 .metadata
 
 # Android
-android/.gradle/
-android/local.properties
-android/key.properties
-android/**/GeneratedPluginRegistrant.java
+**/android/.gradle/
+**/android/local.properties
+**/android/key.properties
+**/android/**/GeneratedPluginRegistrant.java
 
 # IDE
 .idea/
