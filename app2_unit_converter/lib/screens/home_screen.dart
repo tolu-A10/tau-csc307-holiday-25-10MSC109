@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'unit_converter.dart';
 import 'cgpa_calculator.dart';
 
@@ -22,7 +22,7 @@ class HomeScreen extends StatelessWidget {
             unselectedLabelColor: Colors.black87,
             indicatorColor: Colors.white,
             indicatorWeight: 3,
-            tabs: const [
+            tabs: [
               Tab(text: 'Unit Converter'),
               Tab(text: 'CGPA Calculator'),
             ],
