@@ -1,7 +1,9 @@
+
 import 'package:material_ui/material_ui.dart';
 
 import '../models/transaction.dart';
 import '../utils/expense_logic.dart';
+import '../services/transaction_storage.dart';
 import 'add_transaction_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -14,6 +16,10 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final List<ExpenseTransaction> _transactions = [];
 
+  final TransactionStorage _storage = TransactionStorage();
+
+  bool _isLoading = true;
+
   String _selectedCategory = 'All';
   String _selectedType = 'All';
 
@@ -25,6 +31,54 @@ class _HomeScreenState extends State<HomeScreen> {
     'Other',
   ];
 
+  @override
+  void initState() {
+    super.initState();
+    _loadTransactions();
+  }
+
+  Future<void> _loadTransactions() async {
+    try {
+      final savedTransactions =
+      await _storage.loadTransactions();
+
+      if (!mounted) return;
+
+      setState(() {
+        _transactions
+          ..clear()
+          ..addAll(savedTransactions);
+
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Could not load saved transactions.',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<bool> _saveTransactions() async {
+    try {
+      await _storage.saveTransactions(
+        List<ExpenseTransaction>.of(_transactions),
+      );
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _openAddTransaction() async {
     final result = await Navigator.push<ExpenseTransaction>(
       context,
@@ -33,27 +87,65 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
 
+    if (!mounted || result == null) return;
+
+    setState(() {
+      _transactions.insert(0, result);
+    });
+
+    final saved = await _saveTransactions();
+
     if (!mounted) return;
 
-    if (result != null) {
+    if (!saved) {
       setState(() {
-        _transactions.insert(0, result);
+        _transactions.removeWhere(
+              (item) => item.id == result.id,
+        );
       });
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Transaction added successfully'),
-        ),
-      );
     }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          saved
+              ? 'Transaction added successfully'
+              : 'Could not save transaction. Please try again.',
+        ),
+      ),
+    );
   }
 
-  void _deleteTransaction(ExpenseTransaction transaction) {
+  Future<void> _deleteTransaction(
+      ExpenseTransaction transaction,
+      ) async {
     final index = _transactions.indexOf(transaction);
+
+    if (index == -1) return;
 
     setState(() {
       _transactions.removeAt(index);
     });
+
+    final saved = await _saveTransactions();
+
+    if (!mounted) return;
+
+    if (!saved) {
+      setState(() {
+        _transactions.insert(index, transaction);
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Could not save deletion. Please try again.',
+          ),
+        ),
+      );
+
+      return;
+    }
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -61,17 +153,54 @@ class _HomeScreenState extends State<HomeScreen> {
         action: SnackBarAction(
           label: 'UNDO',
           onPressed: () {
-            setState(() {
-              _transactions.insert(index, transaction);
-            });
+            _restoreTransaction(transaction, index);
           },
         ),
       ),
     );
   }
 
+  Future<void> _restoreTransaction(
+      ExpenseTransaction transaction,
+      int index,
+      ) async {
+    if (_transactions.any(
+          (item) => item.id == transaction.id,
+    )) {
+      return;
+    }
+
+    final restoreIndex = index > _transactions.length
+        ? _transactions.length
+        : index;
+
+    setState(() {
+      _transactions.insert(restoreIndex, transaction);
+    });
+
+    final saved = await _saveTransactions();
+
+    if (!mounted) return;
+
+    if (!saved) {
+      setState(() {
+        _transactions.removeWhere(
+              (item) => item.id == transaction.id,
+        );
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Could not restore transaction.',
+          ),
+        ),
+      );
+    }
+  }
+
   String _formatMoney(double amount) {
-    return '₦${amount.toStringAsFixed(2)}';
+    return '\u20A6${amount.toStringAsFixed(2)}';
   }
 
   Widget _summaryCard(
@@ -120,10 +249,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final income = ExpenseLogic.calculateIncome(_transactions);
+    final income =
+    ExpenseLogic.calculateIncome(_transactions);
+
     final expenses =
     ExpenseLogic.calculateExpenses(_transactions);
-    final balance = ExpenseLogic.calculateBalance(_transactions);
+
+    final balance =
+    ExpenseLogic.calculateBalance(_transactions);
 
     final filteredTransactions =
     ExpenseLogic.filterTransactions(
@@ -144,18 +277,24 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
 
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openAddTransaction,
+        onPressed: _isLoading ? null : _openAddTransaction,
         backgroundColor: Colors.teal,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add),
         label: const Text('Add Transaction'),
       ),
 
-      body: Column(
+      body: _isLoading
+          ? const Center(
+        child: CircularProgressIndicator(),
+      )
+          : Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+            padding: const EdgeInsets.fromLTRB(
+              12, 12, 12, 4,
+            ),
             child: Wrap(
               spacing: 4,
               runSpacing: 4,
@@ -183,7 +322,9 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
 
           const Padding(
-            padding: EdgeInsets.fromLTRB(16, 12, 16, 6),
+            padding: EdgeInsets.fromLTRB(
+              16, 12, 16, 6,
+            ),
             child: Text(
               'Filter Transactions',
               style: TextStyle(
@@ -194,7 +335,9 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
 
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 12,
+            ),
             child: DropdownButtonFormField<String>(
               initialValue: _selectedCategory,
               decoration: const InputDecoration(
@@ -229,7 +372,8 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             child: Wrap(
               spacing: 8,
-              children: ['All', 'Income', 'Expense'].map((type) {
+              children: ['All', 'Income', 'Expense']
+                  .map((type) {
                 return ChoiceChip(
                   label: Text(type),
                   selected: _selectedType == type,
@@ -245,7 +389,9 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
 
           const Padding(
-            padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
+            padding: EdgeInsets.fromLTRB(
+              16, 4, 16, 8,
+            ),
             child: Text(
               'Recent Transactions',
               style: TextStyle(
@@ -259,7 +405,8 @@ class _HomeScreenState extends State<HomeScreen> {
             child: filteredTransactions.isEmpty
                 ? const Center(
               child: Text(
-                'No transactions found.\nAdd a transaction to get started!',
+                'No transactions found.\n'
+                    'Add a transaction to get started!',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Colors.black54,
@@ -273,23 +420,31 @@ class _HomeScreenState extends State<HomeScreen> {
                 right: 12,
                 bottom: 90,
               ),
-              itemCount: filteredTransactions.length,
+              itemCount:
+              filteredTransactions.length,
               itemBuilder: (context, index) {
                 final transaction =
                 filteredTransactions[index];
 
                 return Dismissible(
                   key: ValueKey(transaction.id),
-                  direction: DismissDirection.endToStart,
+                  direction:
+                  DismissDirection.endToStart,
                   background: Container(
-                    alignment: Alignment.centerRight,
-                    padding: const EdgeInsets.only(right: 20),
-                    margin: const EdgeInsets.symmetric(
+                    alignment:
+                    Alignment.centerRight,
+                    padding:
+                    const EdgeInsets.only(
+                      right: 20,
+                    ),
+                    margin:
+                    const EdgeInsets.symmetric(
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
                       color: Colors.red,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius:
+                      BorderRadius.circular(12),
                     ),
                     child: const Icon(
                       Icons.delete,
@@ -297,10 +452,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   onDismissed: (direction) {
-                    _deleteTransaction(transaction);
+                    _deleteTransaction(
+                      transaction,
+                    );
                   },
                   child: Card(
-                    margin: const EdgeInsets.symmetric(
+                    margin:
+                    const EdgeInsets.symmetric(
                       vertical: 5,
                     ),
                     child: ListTile(
@@ -313,7 +471,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           transaction.isIncome
                               ? Icons.arrow_downward
                               : Icons.arrow_upward,
-                          color: transaction.isIncome
+                          color:
+                          transaction.isIncome
                               ? Colors.green
                               : Colors.red,
                         ),
@@ -325,7 +484,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                       subtitle: Text(
-                        '${transaction.category} • '
+                        '${transaction.category} \u2022 '
                             '${transaction.date.day}/'
                             '${transaction.date.month}/'
                             '${transaction.date.year}',
@@ -335,7 +494,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             '${_formatMoney(transaction.amount)}',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          color: transaction.isIncome
+                          color:
+                          transaction.isIncome
                               ? Colors.green
                               : Colors.red,
                         ),
